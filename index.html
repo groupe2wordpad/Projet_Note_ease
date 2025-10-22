@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Note-Ease</title>
+  <style>
+    :root {
+      --violet: #6f42c1;
+      --violet-dark: #5a379b;
+      --blanc: #ffffff;
+      --gris-clair: #f7f5fb;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      background-color: var(--violet);
+      color: var(--blanc);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+
+    .notepad-container {
+      background-color: var(--blanc);
+      color: #333;
+      border-radius: 12px;
+      padding: 25px;
+      width: 100%;
+      max-width: 700px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+      display: flex;
+      flex-direction: column;
+    }
+
+    h1 {
+      text-align: center;
+      color: var(--violet-dark);
+      margin-bottom: 20px;
+      user-select: none;
+    }
+
+    textarea {
+      width: 100%;
+      height: 400px;
+      border: 2px solid var(--violet);
+      border-radius: 8px;
+      padding: 15px;
+      font-size: 17px;
+      resize: vertical;
+      background-color: var(--gris-clair);
+      color: #222;
+      line-height: 1.4;
+      font-weight: 500;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    .actions {
+      margin-top: 20px;
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    button {
+      flex: 1 1 140px;
+      padding: 12px 20px;
+      font-size: 16px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--blanc);
+      background-color: var(--violet);
+      transition: background-color 0.3s ease;
+      user-select: none;
+      box-shadow: 0 4px 10px rgba(111,66,193,0.4);
+    }
+
+    button:hover {
+      background-color: var(--violet-dark);
+      box-shadow: 0 6px 15px rgba(90,55,155,0.6);
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    @media (max-width: 600px) {
+      textarea {
+        height: 250px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="notepad-container">
+    <h1>Note-Ease</h1>
+    <textarea id="notepad" placeholder="Commence à écrire ou utiliser la dictée vocale..."></textarea>
+    <div class="actions">
+      <button id="dictateBtn" onclick="toggleDictation()">Démarrer la dictée</button>
+      <button onclick="clearText()">Effacer</button>
+      <button onclick="downloadText()">Télécharger (.txt)</button>
+    </div>
+  </div>
+
+  <script>
+    // STT Setup
+    const textarea = document.getElementById('notepad');
+    const dictateBtn = document.getElementById('dictateBtn');
+    let recognition;
+    let isDictating = false;
+
+    if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+      dictateBtn.disabled = true;
+      dictateBtn.textContent = "Dictée non supportée";
+      alert("Votre navigateur ne supporte pas la dictée vocale. Essayez Chrome ou Edge.");
+    } else {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      recognition = new SpeechRecognition();
+      recognition.lang = 'fr-FR';
+      recognition.interimResults = true;
+      recognition.continuous = true;
+
+      recognition.onresult = (event) => {
+        let interimTranscript = '';
+        let finalTranscript = textarea.value;
+
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const transcript = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            finalTranscript += transcript + ' ';
+          } else {
+            interimTranscript += transcript;
+          }
+        }
+        textarea.value = finalTranscript + interimTranscript;
+        textarea.scrollTop = textarea.scrollHeight;
+      };
+
+      recognition.onerror = (event) => {
+        console.error("Erreur dictée :", event.error);
+        stopDictation();
+      };
+
+      recognition.onend = () => {
+        if (isDictating) {
+          // Redémarre automatiquement si on est en dictée
+          recognition.start();
+        }
+      };
+    }
+
+    function toggleDictation() {
+      if (isDictating) {
+        stopDictation();
+      } else {
+        startDictation();
+      }
+    }
+
+    function startDictation() {
+      if (!recognition) return;
+      recognition.start();
+      isDictating = true;
+      dictateBtn.textContent = "Arrêter la dictée";
+      dictateBtn.style.backgroundColor = "#a175d1"; // couleur plus claire pour indiquer active
+    }
+
+    function stopDictation() {
+      if (!recognition) return;
+      recognition.stop();
+      isDictating = false;
+      dictateBtn.textContent = "Démarrer la dictée";
+      dictateBtn.style.backgroundColor = "var(--violet)";
+    }
+
+    function clearText() {
+      if (confirm("Effacer le contenu ?")) {
+        textarea.value = '';
+      }
+    }
+
+    function downloadText() {
+      const text = textarea.value;
+      const blob = new Blob([text], { type: 'text/plain' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'note-ease.txt';
+      link.click();
+      URL.revokeObjectURL(link.href);
+    }
+  </script>
+</body>
+</html>
